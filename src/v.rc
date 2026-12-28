@@ -1,0 +1,23 @@
+1 VERSIONINFO
+FILEVERSION 1,5,0,0
+PRODUCTVERSION 1,5,0,0
+FILETYPE 0x2
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "CompanyName", "MJFox"
+   VALUE "LegalCopyright", "Copyright (c) 2026 MJFox, MIT License"
+   VALUE "FileDescription", "PMR VR Fix (unofficial, forwards to openxr_loader_orig.dll)"
+   VALUE "FileVersion", "1.5"
+   VALUE "ProductName", "PMR VR Fix"
+   VALUE "ProductVersion", "1.5"
+   VALUE "OriginalFilename", "pmr_vr_fix.dll"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x409, 1200
+ END
+END

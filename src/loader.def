@@ -1,0 +1,58 @@
+LIBRARY openxr_loader.dll
+EXPORTS
+  xrAcquireSwapchainImage
+  xrApplyHapticFeedback = openxr_loader_orig.xrApplyHapticFeedback
+  xrAttachSessionActionSets = openxr_loader_orig.xrAttachSessionActionSets
+  xrBeginFrame = openxr_loader_orig.xrBeginFrame
+  xrBeginSession = openxr_loader_orig.xrBeginSession
+  xrCreateAction = openxr_loader_orig.xrCreateAction
+  xrCreateActionSet = openxr_loader_orig.xrCreateActionSet
+  xrCreateActionSpace = openxr_loader_orig.xrCreateActionSpace
+  xrCreateInstance
+  xrCreateReferenceSpace
+  xrCreateSession
+  xrCreateSwapchain
+  xrDestroyAction = openxr_loader_orig.xrDestroyAction
+  xrDestroyActionSet = openxr_loader_orig.xrDestroyActionSet
+  xrDestroyInstance = openxr_loader_orig.xrDestroyInstance
+  xrDestroySession
+  xrDestroySpace = openxr_loader_orig.xrDestroySpace
+  xrDestroySwapchain
+  xrEndFrame
+  xrEndSession = openxr_loader_orig.xrEndSession
+  xrEnumerateApiLayerProperties = openxr_loader_orig.xrEnumerateApiLayerProperties
+  xrEnumerateBoundSourcesForAction = openxr_loader_orig.xrEnumerateBoundSourcesForAction
+  xrEnumerateEnvironmentBlendModes = openxr_loader_orig.xrEnumerateEnvironmentBlendModes
+  xrEnumerateInstanceExtensionProperties = openxr_loader_orig.xrEnumerateInstanceExtensionProperties
+  xrEnumerateReferenceSpaces = openxr_loader_orig.xrEnumerateReferenceSpaces
+  xrEnumerateSwapchainFormats
+  xrEnumerateSwapchainImages
+  xrEnumerateViewConfigurationViews
+  xrEnumerateViewConfigurations = openxr_loader_orig.xrEnumerateViewConfigurations
+  xrGetActionStateBoolean = openxr_loader_orig.xrGetActionStateBoolean
+  xrGetActionStateFloat = openxr_loader_orig.xrGetActionStateFloat
+  xrGetActionStatePose = openxr_loader_orig.xrGetActionStatePose
+  xrGetActionStateVector2f = openxr_loader_orig.xrGetActionStateVector2f
+  xrGetCurrentInteractionProfile = openxr_loader_orig.xrGetCurrentInteractionProfile
+  xrGetInputSourceLocalizedName = openxr_loader_orig.xrGetInputSourceLocalizedName
+  xrGetInstanceProcAddr = openxr_loader_orig.xrGetInstanceProcAddr
+  xrGetInstanceProperties = openxr_loader_orig.xrGetInstanceProperties
+  xrGetReferenceSpaceBoundsRect = openxr_loader_orig.xrGetReferenceSpaceBoundsRect
+  xrGetSystem = openxr_loader_orig.xrGetSystem
+  xrGetSystemProperties = openxr_loader_orig.xrGetSystemProperties
+  xrGetViewConfigurationProperties = openxr_loader_orig.xrGetViewConfigurationProperties
+  xrLocateSpace
+  xrLocateSpaces = openxr_loader_orig.xrLocateSpaces
+  xrLocateViews = openxr_loader_orig.xrLocateViews
+  xrPathToString = openxr_loader_orig.xrPathToString
+  xrPollEvent
+  xrReleaseSwapchainImage
+  xrRequestExitSession = openxr_loader_orig.xrRequestExitSession
+  xrResultToString = openxr_loader_orig.xrResultToString
+  xrStopHapticFeedback = openxr_loader_orig.xrStopHapticFeedback
+  xrStringToPath = openxr_loader_orig.xrStringToPath
+  xrStructureTypeToString = openxr_loader_orig.xrStructureTypeToString
+  xrSuggestInteractionProfileBindings = openxr_loader_orig.xrSuggestInteractionProfileBindings
+  xrSyncActions = openxr_loader_orig.xrSyncActions
+  xrWaitFrame
+  xrWaitSwapchainImage = openxr_loader_orig.xrWaitSwapchainImage

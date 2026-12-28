@@ -1,0 +1,6 @@
+/dist/
+*.dll
+*.pdb
+*.lib
+*.log
+*.zip
