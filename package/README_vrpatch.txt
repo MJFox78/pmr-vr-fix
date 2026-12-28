@@ -1,4 +1,4 @@
-PMR VR FIX 1.5 by MJFox
+PMR VR FIX 1.6 by MJFox
 With quad views by Sele81 (https://github.com/Sele81/pmr-quad-views)
 Unofficial VR fixes for Project Motor Racing (PC, Steam)
 ========================================================
@@ -47,6 +47,7 @@ WHAT IT FIXES
   frame and built it again, which cost almost 1 ms of processor time.
 - Optional: quad views by Sele81, very sharp where you look and few pixels around it
 - The mirrors of your car can be adjusted and switched on or off while driving
+- Optional: a virtual mirror, wide and wherever you want it
 - Optional: light adaptation and depth of field that follow your eyes
 - Optional: sharpening, finer textures, brightness, contrast, saturation and
   foveated rendering with eye tracking (see below).
@@ -80,6 +81,10 @@ Page "Mirrors"
 - Two lines for each mirror of your car: up or down, left or right. They are saved
   per car. A mirror appears after you have looked at it once in this car. Screens
   that replace a mirror cannot be adjusted.
+Page "Virtual mirror"
+- A wide mirror that floats in the car, off by default. You can set its width, its
+  place in the car, the angle of view and where its camera looks.
+- "Camera behind the driver": move it back if you see parts of your own car.
 Page "General"
 - Centre the view now (Ctrl+right)
 - Seat height, forward or back, left or right, in steps of 1 cm
@@ -195,6 +200,17 @@ per frame (sharp part 35 x 43 %).
 Do not install this fix together with the separate mod "PMR Quad Views": both
 replace the same file.
 
+VIRTUAL MIRROR (optional, off by default)
+The game has a virtual mirror for the monitor, but does not show it in VR. This one
+is made for the headset: it stays at its place in the car like a real mirror and
+also works in cars without a mirror inside, and if the other mirrors are off.
+- Switch it on while driving, on the page "Virtual mirror". It appears as soon as
+  you are in the car.
+- It is a flat picture, the same for both eyes. So it is calculated only once per
+  frame, but it still is one more picture. If frames are missed, switch it off.
+- It covers whatever is behind it, for example a pillar or a hand, because it is
+  drawn on top of the finished picture.
+
 SEATING HEIGHT
 The height is reset together with the position:
 - at the start of a race, if recentring at race start is switched on in the
@@ -233,6 +249,9 @@ Use at your own risk. License: MIT, see LICENSE_vrpatch.txt. The quad views are
 Copyright (c) 2026 Sele81, MIT License, see LICENSE_quadviews.txt.
 
 CHANGES
+1.6  New: virtual mirror, a wide mirror that floats in the car (optional)
+     Fixed: a seat position lower, further back or to the left was lost when the
+     game was started again
 1.5  Quad views by Sele81, can be switched on and adjusted while driving
      No more hard edge in the light of headlights and other lamps
      Light adaptation and depth of field that follow your eyes (eye tracking)

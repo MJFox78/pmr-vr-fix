@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo PMR VR Fix 1.5 - install
+echo PMR VR Fix 1.6 - install
 echo.
 rem Extracted into a subfolder of x64? Then put the files where they belong.
 if exist "ProjectMotorRacingGame.exe" goto here

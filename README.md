@@ -37,10 +37,13 @@ Press **Ctrl+Enter** while driving to open the settings panel. DLSS is not switc
 - Foveated rendering with eye tracking
 - DLSS mode and model, sharpness, texture detail, picture controls
 - Light adaptation and depth of field that follow your eyes
+- Virtual mirror: a wide mirror that floats in the car, wherever you want it
 - Mirrors: turn each one, saved per car, or switch them all on or off
 - Seat position
 
 DLSS and everything based on it needs an NVIDIA RTX card.
+
+![Picture in the virtual mirror](docs/virtual_mirror.png)
 
 ## Credits
 
@@ -53,6 +56,7 @@ The fix is installed as `openxr_loader.dll` and passes all calls on to the origi
 | Path | Content |
 |---|---|
 | `src/pmr_vr_fix.c` | the fix and the settings panel |
+| `src/vm_code.h` | virtual mirror |
 | `src/qv` | quad views by Sele81, adapted |
 | `package` | installer, settings file and manual |
 
