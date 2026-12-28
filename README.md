@@ -11,7 +11,10 @@ Unofficial fix for the VR problems in **Project Motor Racing**: wrong colours, b
 
 ## Download
 
-Ready-made files: [PMR VR Fix on Overtake](https://www.overtake.gg/downloads/pmr-vr-fix.90287/)
+Ready-made files, the same package in both places:
+
+- [Latest release on GitHub](https://github.com/MJFox78/pmr-vr-fix/releases/latest) (take `PMR_VR_Fix_….zip`, not "Source code")
+- [PMR VR Fix on Overtake](https://www.overtake.gg/downloads/pmr-vr-fix.90287/)
 
 1. Close the game.
 2. Extract all files into the `x64` folder of the game.
