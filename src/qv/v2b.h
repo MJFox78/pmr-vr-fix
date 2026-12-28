@@ -122,7 +122,7 @@ static void v2_place(const float *a, const float *f, float *m) { /* Winkel links
 static int v2_soft(void) { /* alle Bilder sind fertig beauftragt und noch nicht freigegeben */
     ID3D12Resource *f[2], *p[2]; int i; if (!V.fade || !v2sh[0x40] || !v2sh[0x41]) return 0;
     for (i = 0; i < 2; i++) { if (!V.eyeW[i] || !(f[i] = v2_image(V.sc[i])) || !(p[i] = v2_image(V.eyeW[i]))) return 0; }
-    v2_grade(f, p);
+    v2_grade(f, p); mon_compose(f[0], p[0]);
     return v2_mix(f, p, V.w, V.h, (v2s.edge < 3 ? 3 : v2s.edge) / 100.f);
 }
 static void v2_releasing(XrHandle sc) { /* before the first picture of the surroundings is given back: soften the edge of the sharp ones */

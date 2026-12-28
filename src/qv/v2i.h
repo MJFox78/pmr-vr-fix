@@ -28,14 +28,16 @@ static void *v2_cullobj(uint8_t *o, uint8_t *q) { /* o: Objekt, q: Warteschlange
 static void v2_cullcheck(void) { /* Selbstpruefung: in den Augenbildern muss fast alles Ausgewaehlte sichtbar sein, sonst stimmt der Bezug nicht */
     LONG n = v2cuN[0] + v2cuN[1], a = v2cuO[0] + v2cuO[1]; if (v2cull && !v2cullOff && n > 20000 && a > n / 10 * 6) { v2cullOff = 1; logf_("V2: object sorting switched off, %ld of %ld outside in the eye images", a, n); }
 }
+static int g_carHook; static void *car_obj(uint8_t *o, uint8_t *q); /* the same place is used to leave out cars, see car_code.h */
 static int v2_cullhook(uint8_t *base) {
-    static const uint8_t was[7] = { 0x4C, 0x8B, 0xBD, 0xB8, 1, 0, 0 }; uint8_t *c = base + 0x168DEF2, *p, *t = NULL; DWORD old; void *fn = (void *)v2_cullobj;
+    static int done; if (done) return 1;
+    static const uint8_t was[7] = { 0x4C, 0x8B, 0xBD, 0xB8, 1, 0, 0 }; uint8_t *c = base + 0x168DEF2, *p, *t = NULL; DWORD old; void *fn = (void *)(g_carHook ? car_obj : v2_cullobj);
     /* push rax; sub rsp,20h; mov rcx,rbp; mov rdx,r14; call [rip+12]; mov r15,rax; add rsp,20h; pop rax; ret; Adresse */
     static const uint8_t j[] = { 0x50, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xE9, 0x4C, 0x89, 0xF2, 0xFF, 0x15, 0x0F, 0, 0, 0, 0x49, 0x89, 0xC7, 0x48, 0x83, 0xC4, 0x20, 0x58, 0xC3, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC };
     if (memcmp(c, was, 7)) return 0;
     for (p = (uint8_t *)((uintptr_t)base & ~0xFFFFull) - 0x100000; !t && base - p < 0x60000000 && p > (uint8_t *)0x100000; p -= 0x100000) t = VirtualAlloc(p, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!t) return 0; memcpy(t, j, sizeof j); memcpy(t + 32, &fn, 8); if (!VirtualProtect(t, 4096, PAGE_EXECUTE_READ, &old) || !VirtualProtect(c, 7, PAGE_EXECUTE_READWRITE, &old)) return 0;
-    int32_t r = (int32_t)(t - (c + 5)); { uint8_t q[7] = { 0xE8, 0, 0, 0, 0, 0x66, 0x90 }; memcpy(q + 1, &r, 4); v2_poke(c, q, 7); } VirtualProtect(c, 7, old, &old); FlushInstructionCache(GetCurrentProcess(), c, 7); return 1;
+    int32_t r = (int32_t)(t - (c + 5)); { uint8_t q[7] = { 0xE8, 0, 0, 0, 0, 0x66, 0x90 }; memcpy(q + 1, &r, 4); v2_poke(c, q, 7); } VirtualProtect(c, 7, old, &old); FlushInstructionCache(GetCurrentProcess(), c, 7); return done = 1;
 }
 static void v2_cullreport(void) {
     LONG f = V.drawn4 > 0 ? V.drawn4 : 1; if (!v2cull) return;

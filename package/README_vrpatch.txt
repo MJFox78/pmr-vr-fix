@@ -48,6 +48,9 @@ WHAT IT FIXES
 - Optional: quad views by Sele81, very sharp where you look and few pixels around it
 - The mirrors of your car can be adjusted and switched on or off while driving
 - Optional: a virtual mirror, wide and wherever you want it
+- Optional: draw only the nearest opponents, in view and in the mirrors
+- Optional: a small display with fps and the load of processor and graphics card
+- Optional: the picture on the monitor fills the window, for streams and videos
 - Optional: light adaptation and depth of field that follow your eyes
 - Optional: sharpening, finer textures, brightness, contrast, saturation and
   foveated rendering with eye tracking (see below).
@@ -85,6 +88,15 @@ Page "Virtual mirror"
 - A wide mirror that floats in the car, off by default. You can set its width, its
   place in the car, the angle of view and where its camera looks.
 - "Camera behind the driver": move it back if you see parts of your own car.
+Page "Cars"
+- How many opponents are drawn, separately for your view and for the mirrors: all,
+  or the nearest 1 to 20. The panel shows how many are drawn at the moment.
+Page "Display"
+- FPS, CPU and GPU display: off, follows the head or fixed in the car. Below you
+  set its place and size.
+- Picture on the monitor: whole picture or fills the window, and which part of the
+  picture is visible then
+- Monitor: sharp part of quad views, shown or not shown
 Page "General"
 - Centre the view now (Ctrl+right)
 - Seat height, forward or back, left or right, in steps of 1 cm
@@ -211,6 +223,39 @@ also works in cars without a mirror inside, and if the other mirrors are off.
 - It covers whatever is behind it, for example a pillar or a hand, because it is
   drawn on top of the finished picture.
 
+FEWER OPPONENTS (optional, off by default)
+The game draws every car it can see. In a full field, above all at the start, that
+costs time. On the page "Cars" you can choose that only the nearest ones are drawn.
+- The others keep racing as usual, they are only invisible. Their smoke, exhaust
+  flames and shadows are left out as well. They appear as soon as they are among the
+  nearest ones.
+- Closer than 20 m everyone is drawn, whatever you have chosen, so there is never an
+  invisible car next to you.
+- Your view and the mirrors are counted separately.
+- The light of invisible cars at night has not been tested.
+
+FPS, CPU AND GPU DISPLAY (optional, off by default)
+A small line in the headset, for example "90 fps  CPU 34 %  GPU 68 %", renewed once
+per second. Switch it on on the page "Display" and move it into any corner.
+- The fps are green as long as the headset gets all of its frames, otherwise orange.
+- CPU is the average of all cores. A single busy core can already slow the game down,
+  even at 30 %.
+- GPU comes from the NVIDIA driver. With other cards it is calculated from the time
+  per frame.
+
+PICTURE ON THE MONITOR
+While you drive in VR the game shows the picture of the left eye on the monitor. For
+many headsets it is nearly a square, with black bars beside it.
+- "Fills the window" on the page "Display" removes the bars without distorting the
+  picture. Instead something at the top and at the bottom is cut off. You can choose
+  which part stays visible.
+- With quad views the monitor would only show the coarse surroundings, slightly
+  squeezed. The fix corrects the shape and puts the sharp part in. On a 5090 this
+  cost roughly half a millisecond per frame. If you do not need it, switch "Monitor:
+  sharp part of quad views" off.
+- The settings panel, the FPS display and the virtual mirror are only visible in the
+  headset, not on the monitor.
+
 SEATING HEIGHT
 The height is reset together with the position:
 - at the start of a race, if recentring at race start is switched on in the
@@ -250,6 +295,10 @@ Copyright (c) 2026 Sele81, MIT License, see LICENSE_quadviews.txt.
 
 CHANGES
 1.6  New: virtual mirror, a wide mirror that floats in the car (optional)
+     New: draw only the nearest opponents, in view and in the mirrors (optional)
+     New: small display with fps and the load of CPU and GPU (optional)
+     New: the picture on the monitor can fill the window, for streams and videos
+     With quad views the monitor shows the right shape and the sharp part
      Fixed: a seat position lower, further back or to the left was lost when the
      game was started again
 1.5  Quad views by Sele81, can be switched on and adjusted while driving
