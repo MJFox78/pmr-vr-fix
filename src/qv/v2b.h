@@ -6,7 +6,7 @@ static void v2_live(void) { /* at the start and whenever the ini file was change
     static const int md[7] = { DL_DLAA, DL_DLAA, DL_PERF, DL_BAL, DL_QUAL, DL_DLAA, DL_UQ }; int a = v2s.dlss, b = v2s.in, c = v2s.out, d = v2s.meas, m;
     v2s.on = v2_get(L"On", v2q0[0], 0, 1); v2s.fw = v2_get(L"FocusWidth", v2q0[1], 15, 80); v2s.fh = v2_get(L"FocusHeight", v2q0[2], 15, 80); v2s.edge = v2_get(L"SoftEdge", v2q0[3], 0, 40); v2s.dz = v2_get(L"DeadZoneTenths", v2q0[4], 0, 150); v2s.conv = v2_get(L"DepthFocus", v2q0[5], 0, 1);
     v2s.dlss = md[v2_get(L"Dlss", v2q0[6], 0, 6)]; m = v2_get(L"ModelFocus", v2q0[7], 0, 15); v2s.in = m == 6 || m == 10 ? m : 11; m = v2_get(L"ModelOutside", v2q0[8], 0, 15); v2s.out = m == 10 || m == 11 ? m : 6;
-    v2s.up = v2_get(L"ShiftUp", v2q0[9], -20, 20); v2s.eye = v2_get(L"EyeTracking", 1, 0, 1); v2s.snd = v2_get(L"FrozenSound", 0, 0, 1); v2s.meas = v2_get(L"Measure", 0, 0, 1);
+    v2s.up = v2_get(L"ShiftUp", v2q0[9], -20, 20); v2s.one = v2_get(L"OneLayer", v2q0[10], 0, 2); v2s.eye = v2_get(L"EyeTracking", 1, 0, 1); v2s.snd = v2_get(L"FrozenSound", 0, 0, 1); v2s.meas = v2_get(L"Measure", 0, 0, 1);
     if (a != v2s.dlss || b != v2s.in || c != v2s.out || d != v2s.meas) InterlockedExchange(&v2sNew, 1); /* the frame thread takes it over */
 }
 static void v2_ini(void) { V.fw = v2s.fw; V.fh = v2s.fh; wcscpy(v2ini, g_ini); }
@@ -57,7 +57,7 @@ static int v2_is_pimax(const char *n) { char l[128]; int i; for (i = 0; i < 127 
 static void v2_runtime(void) {
     struct { int32_t type; void *next; uint64_t ver; char name[128]; } p = { 32 }; if (v2pimax >= 0) return; v2pimax = 1; XF((XrHandle, void *), xrGetInstanceProperties);
     if (!p_xrGetInstanceProperties || !g_inst || p_xrGetInstanceProperties(g_inst, &p) < 0) { logf_("V2: headset software unknown, blending as for Pimax"); return; }
-    p.name[127] = 0; v2pimax = v2_is_pimax(p.name); logf_("V2: headset software \"%s\", blending %s", p.name, v2pimax ? "for Pimax" : "as in the OpenXR standard");
+    p.name[127] = 0; v2pimax = v2_is_pimax(p.name); { char l[128]; int i; for (i = 0; i < 128; i++) l[i] = (char)tolower((unsigned char)p.name[i]); v2steam = strstr(l, "steamvr") != NULL; } logf_("V2: headset software \"%s\", blending %s", p.name, v2pimax ? "for Pimax" : "as in the OpenXR standard");
 }
 static int v2_shot_copy(ID3D12GraphicsCommandList *c, ID3D12Resource **foc, ID3D12Resource **per, uint32_t w, uint32_t h); static void v2_shot_go(uint64_t need);
 static void v2_blink_copy(ID3D12GraphicsCommandList *c, ID3D12Resource **foc, ID3D12Resource **per, uint32_t w, uint32_t h, DXGI_FORMAT vf); static void v2_blink_go(uint64_t need);
@@ -91,7 +91,7 @@ static void v2_lines(ID3D12GraphicsCommandList *c, int k, ID3D12Resource **foc, 
         }
     }
 }
-static int v2_mix(ID3D12Resource **foc, ID3D12Resource **per, uint32_t w, uint32_t h, float edge) { /* foc: Fokusbilder, per: Umgebungsbilder (nur fuer Bilder zum Nachsehen). Alle im Zustand RENDER_TARGET und danach wieder. */
+static int v2_mix(ID3D12Resource **foc, ID3D12Resource **per, uint32_t w, uint32_t h, float edge, int fade) { /* foc: Fokusbilder, per: Umgebungsbilder (nur fuer Bilder zum Nachsehen). Alle im Zustand RENDER_TARGET und danach wieder. */
     int k, i; if (!F2.st) { F2.st = v2_mix_init(); logf_("V2: soft edge %s", F2.st > 0 ? "ready" : "NOT possible"); } if (F2.st < 0) return 0;
     uint64_t done = ID3D12Fence_GetCompletedValue(F2.fe); for (k = 0; k < V2_F; k++) if (F2.need[k] <= done) break; if (k == V2_F) return 0;
     D3D12_RESOURCE_DESC rd; ((D3D12_RESOURCE_DESC *(STDMETHODCALLTYPE *)(ID3D12Resource *, D3D12_RESOURCE_DESC *))foc[0]->lpVtbl->GetDesc)(foc[0], &rd); v2_runtime(); int srgb = !v2pimax || rd.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB; { static LONG o; if (!o++) logf_("V2: soft edge on image format %u", rd.Format); }
@@ -99,7 +99,7 @@ static int v2_mix(ID3D12Resource **foc, ID3D12Resource **per, uint32_t w, uint32
     v2_blink_copy(c, foc, per, w, h, srgb ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM); ID3D12GraphicsCommandList_SetPipelineState(c, F2.ps[srgb]);
     D3D12_VIEWPORT vp_ = { 0, 0, (float)w, (float)h, 0, 1 }; D3D12_RECT sr = { 0, 0, (LONG)w, (LONG)h }; float q[5] = { (float)w, (float)h, edge, srgb && v2pimax ? 2.2f : 1.f, v2round ? 1.f : 0.f };
     ID3D12GraphicsCommandList_SetGraphicsRootSignature(c, F2.rs); ID3D12GraphicsCommandList_RSSetViewports(c, 1, &vp_); ID3D12GraphicsCommandList_RSSetScissorRects(c, 1, &sr); ID3D12GraphicsCommandList_IASetPrimitiveTopology(c, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST); ID3D12GraphicsCommandList_SetGraphicsRoot32BitConstants(c, 0, 5, q, 0);
-    for (i = 0; i < 2; i++) {
+    for (i = 0; fade && i < 2; i++) {
         D3D12_CPU_DESCRIPTOR_HANDLE r = v2_cpu(F2.rtv, k * 2 + i, F2.inc); D3D12_RENDER_TARGET_VIEW_DESC vd = { srgb ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RTV_DIMENSION_TEXTURE2D };
         ID3D12Device_CreateRenderTargetView(F2.dv, foc[i], &vd, r); ID3D12GraphicsCommandList_OMSetRenderTargets(c, 1, &r, FALSE, NULL); ID3D12GraphicsCommandList_DrawInstanced(c, 3, 1, 0, 0);
     }
@@ -122,8 +122,9 @@ static void v2_place(const float *a, const float *f, float *m) { /* Winkel links
 static int v2_soft(void) { /* alle Bilder sind fertig beauftragt und noch nicht freigegeben */
     ID3D12Resource *f[2], *p[2]; int i; if (!V.fade || !v2sh[0x40] || !v2sh[0x41]) return 0;
     for (i = 0; i < 2; i++) { if (!V.eyeW[i] || !(f[i] = v2_image(V.sc[i])) || !(p[i] = v2_image(V.eyeW[i]))) return 0; }
-    v2_grade(f, p); mon_compose(f[0], p[0]);
-    return v2_mix(f, p, V.w, V.h, (v2s.edge < 3 ? 3 : v2s.edge) / 100.f);
+    v2_grade(f, p); mon_compose(f, p);
+    if (flat_want()) { if (g_pn && g_page == 0) v2_mix(f, p, V.w, V.h, 0, 0); if (flat_compose(f, p)) return 0; } /* only the lines, the edge gets soft when the two are put together */
+    return v2_mix(f, p, V.w, V.h, (v2s.edge < 3 ? 3 : v2s.edge) / 100.f, 1);
 }
 static void v2_releasing(XrHandle sc) { /* before the first picture of the surroundings is given back: soften the edge of the sharp ones */
     if (V.ok && V.acq && !V.mixed && V.eyeW[0] && V.eyeW[1] && (sc == V2M(V.eyeW[0], 0x28, XrHandle (*)(void *))(V.eyeW[0]) || sc == V2M(V.eyeW[1], 0x28, XrHandle (*)(void *))(V.eyeW[1]))) { V.mixed = 1; V.alpha = v2_soft() ? 2 : 0; }

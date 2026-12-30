@@ -37,6 +37,7 @@
  *  FpsDisplay  Optional: small display with frames per second and load, see hud_code.h.
  *  Monitor    The picture in the window of the game: right shape, fill the window, see mon_code.h.
  *  QuadViews  Optional: quad views by Sele81 (https://github.com/Sele81/pmr-quad-views), see the folder qv.
+ *             With SteamVR both layers are put together into one picture per eye, see flat_code.h.
  *  Sharpness  Optional: sharpen the picture behind DLSS. TextureDetail: finer mip levels with DLSS.
  *  Brightness, Contrast, Saturation  Optional: applied to the finished picture of each eye.
  *
@@ -117,12 +118,12 @@ static LONG64 now(void); static int vr_active(void);
 /* ---- Quad views ----
  * Written by Sele81 for "PMR Quad Views" (MIT License, see LICENSE_quadviews.txt), which is based on version 1.2 of this mod; taken over into it (files qv/v2*.h).
  * The game draws four pictures instead of two: the surroundings of both eyes in few pixels, and a small sharp one per eye that follows your eyes. */
-static struct { int on, fw, fh, edge, dz, dlss, in, out, eye, snd, meas, conv, up; } v2s = { 0, 25, 23, 20, 15, 5, 11, 6, 1, 0, 0, 1, 0 }; /* section [QuadViews] of the ini file */
-static const int v2q0[10] = { 0, 25, 23, 20, 15, 1, 5, 11, 6, 0 }; static int v2_active, v2_bad, v2_can; /* running now; not possible in this version of the game; can be switched while the game is running */ static volatile LONG v2later; static void v2_tick(void *st);
+static struct { int on, fw, fh, edge, dz, dlss, in, out, eye, snd, meas, conv, up, one; } v2s = { 0, 25, 23, 20, 15, 5, 11, 6, 1, 0, 0, 1, 0, 2 }; /* section [QuadViews] of the ini file */
+static const int v2q0[11] = { 0, 25, 23, 20, 15, 1, 5, 11, 6, 0, 2 }; static void flat_work(void); static int v2steam /* the headset software is SteamVR */, v2_active, v2_bad, v2_can; /* running now; not possible in this version of the game; can be switched while the game is running */ static volatile LONG v2later; static void v2_tick(void *st);
 static volatile LONG v2sNew; static int v2maskExt; static volatile LONG v2outer = 11; /* model of the surroundings: 11 = K, 6 = F */
 static const void *v2_layers(const void *info); static void v2_plan(int pl, LONG64 t); static void v2_mark(int k); static void v2_push(int k, float ms); static void v2_free(int all); static int v2_init(void);
 static void v2_pass(void *rc, uint8_t *d, const uint64_t *box); static void v2_rate(void *rc, int r); static void v2_clean(uint32_t e, void *cmd); static void v2_clean_tag(uint32_t e, const uint8_t *res, uint32_t w, uint32_t h); static void v2_depth(uint32_t e, void *cmd); static void v2_depth_tag(const uint8_t *res, uint32_t w, uint32_t h); static void v2_proj(const float *m);
-static void v2_live(void); static void v2_dead(void); static int v2_size(int h); static void v2_logwork(void); static int v2_four(void); static void v2_created(const void *info, XrHandle sc); static void v2_releasing(XrHandle sc); static int v2_view_of(const void *scene); static int v2_tan(int id, float *t); static void v2_learn(int k, const float *m); static uint32_t v2_id(uint32_t k); static LONG v2mirN, v2mirS; static volatile LONG v2aimE; /* eye in which the distance for the sharp part is read */ static __thread int t_v2; /* the picture this thread is working on: 0 not known, else id + 1 */
+static void v2_live(void); static void v2_dead(void); static int v2_size(int h); static void v2_logwork(void); static int v2_four(void); static void v2_created(const void *info, XrHandle sc); static void v2_releasing(XrHandle sc); static void mon_releasing(XrHandle sc); static void mon_end(void); static void mon_work(void); static void mon_depth(uint32_t e, void *cmd, ID3D12Resource *in, uint32_t s); static int v2_view_of(const void *scene); static int v2_tan(int id, float *t); static void v2_learn(int k, const float *m); static uint32_t v2_id(uint32_t k); static LONG v2mirN, v2mirS; static volatile LONG v2aimE; /* eye in which the distance for the sharp part is read */ static __thread int t_v2; /* the picture this thread is working on: 0 not known, else id + 1 */
 #define V2_KNOWN t_v2
 
 EXPORT XrResult xrEnumerateSwapchainFormats(XrHandle s, uint32_t cap, uint32_t *count, int64_t *out) {
@@ -566,7 +567,7 @@ static int patch_tex(void) {
     t = VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE); if (!t) return 0;
     memcpy(t, c, sizeof c); f = (void *)h_bias; memcpy(t + 40, &f, 8); f = h + 18; memcpy(t + 48, &f, 8); return VirtualProtect(t, 64, PAGE_EXECUTE_READ, &old) && jump_to(h, t);
 }
-enum { P_ON, P_PRESET, P_IN, P_OUT, P_RATE, P_RINGS, P_TEST, P_DLSS, P_MODEL, P_SHARP, P_TEX, P_BRI, P_CON, P_SAT, P_EYE, P_LIGHT, P_FOCUS, P_MIRON, P_MIR0, P_MIR7 = P_MIR0 + 7 /* two lines for each mirror */, P_VON, P_VW, P_VBACK = P_VW + 6 /* as in g_vmS */, P_CARV, P_CARM, P_HUD, P_HZ = P_HUD + 3 /* as in g_hdS */, P_MON, P_MONU, P_MONS /* as in g_monS */, P_CENTER, P_SEATU, P_SEATF, P_SEATR, P_FOLLOW, P_MENUW, P_TILT, P_QW, P_QH, P_QUP, P_QEDGE, P_QDZ, P_QDEP, P_QOUT, P_N }; /* the main switch comes first */
+enum { P_ON, P_PRESET, P_IN, P_OUT, P_RATE, P_RINGS, P_TEST, P_DLSS, P_MODEL, P_SHARP, P_TEX, P_BRI, P_CON, P_SAT, P_EYE, P_LIGHT, P_FOCUS, P_MIRON, P_MIR0, P_MIR7 = P_MIR0 + 7 /* two lines for each mirror */, P_VON, P_VW, P_VBACK = P_VW + 6 /* as in g_vmS */, P_CARV, P_CARM, P_HUD, P_HZ = P_HUD + 3 /* as in g_hdS */, P_MON, P_MONB, P_MOND, P_MONU, P_MONS /* as in g_monS */, P_CENTER, P_SEATU, P_SEATF, P_SEATR, P_FOLLOW, P_MENUW, P_TILT, P_QW, P_QH, P_QUP, P_QEDGE, P_QDZ, P_QDEP, P_QOUT, P_QONE, P_N }; /* the main switch comes first */
 static int g_pnSel;
 /* ---- Sharpness ----
  * The game's sharpness setting does nothing with DLSS: the engine only passes it on to DLSS, which ignores it since version 3.1. Its own sharpening pass only
@@ -1199,7 +1200,7 @@ static int ini_get(const wchar_t *k, int old) { int v = GetPrivateProfileIntW(L"
 /* On and off: the graphics profile of the game sets how many mirrors are calculated, and copies that number into the settings of every frame. Change it on the way: at least lo, at most hi. */
 static struct { volatile LONG lo, hi, seen; } g_mirC = { 0, 0x7FFFFFFF, -1 }; static int g_mirMode, g_mirSwOk; /* 0 as set in the game, 1 on, 2 off */
 static void mir_mode(int m) { g_mirMode = m; if (m == 2) { InterlockedExchange(&g_mirC.lo, 0); InterlockedExchange(&g_mirC.hi, 0); } else { InterlockedExchange(&g_mirC.hi, 0x7FFFFFFF); InterlockedExchange(&g_mirC.lo, m == 1 ? 4 : 0); } }
-static int g_monS[3] = { 0, 0, 1 }, g_monOk; /* picture on the monitor: fill the window; which part, %; sharp part of the quad views. See mon_code.h */ static void vm_ini(void); static void car_ini(void); static void hud_ini(void); static void mon_ini(void);
+enum { MO_FILL, MO_BOTH, MO_DIST, MO_PART, MO_SHARP, MO_N }; static int g_monS[MO_N] = { 0, 0, -1, 0, 1 }, g_monOk, g_monCan; /* picture on the monitor: fill the window; both eyes; distance that fits at the seam, cm, 0 = far, -1 = every point its own; which part, %; sharp part of the quad views. See mon_code.h */ static void vm_ini(void); static void car_ini(void); static void hud_ini(void); static void mon_ini(void);
 static void ini_zones(void) {
     static const wchar_t *const k[4] = { L"FoveatedInner", L"FoveatedOuter", L"FoveatedFixedInner", L"FoveatedFixedOuter" }; int i, v;
     for (i = 0; i < 4; i++) { v = ini_get(k[i], (int)g_fovA[i]); if (v >= 1 && v <= 85) g_fovA[i] = (float)v; }
@@ -1357,6 +1358,7 @@ EXPORT XrResult xrAcquireSwapchainImage(XrHandle h, const void *a, uint32_t *ix)
 }
 EXPORT XrResult xrReleaseSwapchainImage(XrHandle h, const void *a) {
     XF((XrHandle, const void *), xrReleaseSwapchainImage); if (!p_xrReleaseSwapchainImage) return -2;
+    if (g_monCan) mon_releasing(h);
     Swc *w = sw_of(h); uint32_t ix = 99; if (w && w->qt != w->qh) ix = w->q[w->qt++ % 8];
     if (v2_active) { v2_releasing(h); return p_xrReleaseSwapchainImage(h, a); }
     if (w && w->eye && col_on() && g_gdSt == 1 && !w->pend && ix < w->n && w->qt == w->qh) { w->pend = (int)ix + 1; return 0; }
@@ -1378,7 +1380,7 @@ static struct { ID3D12Resource *up; uint8_t *m; ID3D12CommandAllocator *a; UINT6
 static int g_page; static const struct { int a, b; const wchar_t *n; } g_pg[PGS] = { { P_ON, P_TEST, L"Foveated" }, { P_DLSS, P_SAT, L"Picture" }, { P_EYE, P_FOCUS, L"Eyes" }, { P_MIRON, P_MIR7, L"Mirrors" }, { P_VON, P_VBACK, L"Virtual mirror" }, { P_CARV, P_CARM, L"Cars" }, { P_HUD, P_MONS, L"Display" }, { P_CENTER, P_TILT, L"General" } };
 /* Foveated rendering and quad views share a page: the first line chooses one of them, below are the lines that belong to it. */
 static int pn_mode(void) { return v2s.on && !v2_bad ? 2 : g_fovCfg ? 1 : 0; }
-static int mir_list(int *l); static int pn_rows(int *l) { int i, a = g_pg[g_page].a, b = g_pg[g_page].b, m = pn_mode(), n = 0; if (a == P_MIRON) { int z[8], k = mir_list(z); b = P_MIRON + 2 * (k > 4 ? 4 : k); } if (g_page) for (i = a; i <= b; i++) l[n++] = i; else { l[n++] = P_ON; if (m) for (i = m == 2 ? P_QW : P_PRESET; i <= (m == 2 ? P_QOUT : P_TEST); i++) l[n++] = i; } return n; }
+static int mir_list(int *l); static int pn_rows(int *l) { int i, a = g_pg[g_page].a, b = g_pg[g_page].b, m = pn_mode(), n = 0; if (a == P_MIRON) { int z[8], k = mir_list(z); b = P_MIRON + 2 * (k > 4 ? 4 : k); } if (g_page) for (i = a; i <= b; i++) l[n++] = i; else { l[n++] = P_ON; if (m) for (i = m == 2 ? P_QW : P_PRESET; i <= (m == 2 ? P_QONE : P_TEST); i++) l[n++] = i; } return n; }
 static float g_pnPose[7]; static volatile LONG64 g_glassT; /* something about the picture was changed: show the panel almost transparent for a moment */
 static int glass(void) { LONG64 t = g_glassT; return t && now() - t < 3 * g_freq; }
 static void pn_text(HDC d, HFONT f, COLORREF c, int x, int y, const wchar_t *t, int right) { SelectObject(d, f); SetTextColor(d, c); SetTextAlign(d, right ? TA_RIGHT : TA_LEFT); ExtTextOutW(d, x, y, 0, NULL, t, (UINT)wcslen(t), NULL); }
@@ -1403,9 +1405,9 @@ static void h_car(int driver, const char *path) { /* data/vehicles/HONDA_NSX_GT3
 static void mir_write(int i) { /* tenths of a degree: up, right; cm: right, up, in front */
     wchar_t k[16], v[64]; if (!g_mir[i].key) return; swprintf(k, 16, L"m%08X", g_mir[i].key); swprintf(v, 64, L"%d,%d,%d,%d,%d", g_mir[i].up, g_mir[i].side, (int)lroundf(100 * g_mir[i].c[0]), (int)lroundf(100 * g_mir[i].c[1]), (int)lroundf(-100 * g_mir[i].c[2])); WritePrivateProfileStringW(g_mirSec, k, v, g_ini);
 }
-static const wchar_t *const g_monN[3] = { L"MonitorFill", L"MonitorPart", L"MonitorSharp" }; static int mon_get(int i) { wchar_t t[16]; GetPrivateProfileStringW(L"Fix", g_monN[i], L"", t, 16, g_ini); int v = t[0] ? _wtoi(t) : i == 2; return i == 1 ? v < -100 ? -100 : v > 100 ? 100 : v : v != 0; }
-static void mon_ini(void) { int i; for (i = 0; i < 3; i++) g_monS[i] = mon_get(i); }
-static void mon_save(void) { int i; wchar_t b[16]; for (i = 0; i < 3; i++) if (mon_get(i) != g_monS[i]) { swprintf(b, 16, L"%d", g_monS[i]); WritePrivateProfileStringW(L"Fix", g_monN[i], b, g_ini); logf_("panel: %ls=%d", g_monN[i], g_monS[i]); } }
+static const wchar_t *const g_monN[MO_N] = { L"MonitorFill", L"MonitorBothEyes", L"MonitorSeam", L"MonitorPart", L"MonitorSharp" }; static int mon_get(int i) { wchar_t t[16]; GetPrivateProfileStringW(L"Fix", g_monN[i], L"", t, 16, g_ini); int v = t[0] ? _wtoi(t) : i == MO_DIST ? -1 : i == MO_SHARP; if (i == MO_DIST) return v < 0 ? -1 : !v ? 0 : v < 40 ? 40 : v > 5000 ? 5000 : v; return i == MO_PART ? v < -100 ? -100 : v > 100 ? 100 : v : v != 0; }
+static void mon_ini(void) { int i; for (i = 0; i < MO_N; i++) g_monS[i] = mon_get(i); }
+static void mon_save(void) { int i; wchar_t b[16]; for (i = 0; i < MO_N; i++) if (mon_get(i) != g_monS[i]) { swprintf(b, 16, L"%d", g_monS[i]); WritePrivateProfileStringW(L"Fix", g_monN[i], b, g_ini); logf_("panel: %ls=%d", g_monN[i], g_monS[i]); } }
 static void mir_load(void) { /* perhaps another car: forget everything, read what is known about this one */
     int i, a, b, x, y, z; uint32_t k; static wchar_t t[2048]; const wchar_t *p; for (i = 0; i < g_mirN; i++) if (g_mirSave >> i & 1) mir_write(i);
     g_mirSave = 0; g_mirN = 0; memset(g_mir, 0, sizeof g_mir); if (g_car[0]) swprintf(g_mirSec, 80, L"Mirrors %hs", g_car);
@@ -1519,13 +1521,13 @@ static void pn_draw(void) { /* log thread: draw into a free buffer */
     float wm = whole_ms(); int tight = 0;
     if (!g_fovTest && !both) { if (wm > 0 && g_per > 0) { swprintf(t, 160, L"Graphics card: %.1f of %.1f ms per frame", wm, g_per); tight = wm > 0.92f * g_per; } else t[0] = 0; }
     pn_text(dc, f[2], both ? hi : tight ? RGB(255, 170, 70) : soft, 40, 126, t, 0);
-    static const wchar_t *const n[P_N] = { L"Method", L"Preset", L"Full detail up to", L"Half detail up to", L"Outside of that", L"Always show rings", L"Measure (on/off every 5 s)", L"DLSS", L"DLSS model", L"Sharpness", L"Texture detail", L"Brightness", L"Contrast", L"Colour saturation", L"Eye tracking", L"Light adaptation", L"Depth of field", L"Rear-view mirrors", L"", L"", L"", L"", L"", L"", L"", L"", L"Virtual mirror", L"Width", L"Higher or lower", L"Left or right", L"Distance", L"Angle of view", L"Looks up or down", L"Camera behind the driver", L"Opponents in view", L"Opponents in the mirrors", L"FPS, CPU and GPU display", L"Left or right", L"Higher or lower", L"Size", L"Picture on the monitor", L"Monitor: higher or lower part", L"Monitor: sharp part of quad views", L"Centre the view now", L"Seat height", L"Seat forward or back", L"Seat left or right", L"Panel follows the head", L"Menu width in the headset", L"Centring also resets tilt", L"Sharp part, width", L"Sharp part, height", L"Sharp part, higher or lower", L"Soft edge", L"Follows from an eye movement of", L"Sharp part adapts to the distance", L"DLSS model of the surroundings" };
+    static const wchar_t *const n[P_N] = { L"Method", L"Preset", L"Full detail up to", L"Half detail up to", L"Outside of that", L"Always show rings", L"Measure (on/off every 5 s)", L"DLSS", L"DLSS model", L"Sharpness", L"Texture detail", L"Brightness", L"Contrast", L"Colour saturation", L"Eye tracking", L"Light adaptation", L"Depth of field", L"Rear-view mirrors", L"", L"", L"", L"", L"", L"", L"", L"", L"Virtual mirror", L"Width", L"Higher or lower", L"Left or right", L"Distance", L"Angle of view", L"Looks up or down", L"Camera behind the driver", L"Opponents in view", L"Opponents in the mirrors", L"FPS, CPU and GPU display", L"Left or right", L"Higher or lower", L"Size", L"Picture on the monitor", L"Monitor: joined from both eyes", L"Monitor: seam fits at a distance of", L"Monitor: higher or lower part", L"Monitor: sharp part of quad views", L"Centre the view now", L"Seat height", L"Seat forward or back", L"Seat left or right", L"Panel follows the head", L"Menu width in the headset", L"Centring also resets tilt", L"Sharp part, width", L"Sharp part, height", L"Sharp part, higher or lower", L"Soft edge", L"Follows from an eye movement of", L"Sharp part adapts to the distance", L"DLSS model of the surroundings", L"One picture for the headset" };
     static const wchar_t *const pr[4] = { L"Quality", L"Balanced", L"Performance", L"own values" }, *const dl[DL_N] = { L"as set in the game", L"off (TAA)", L"Performance", L"Balanced", L"Quality", L"DLAA (sharpest, slowest)", L"Ultra Quality" };
     int sy = 166, x0 = 44; if (g_pnSel < 0) { RECT z = { 24, sy, PW - 24, sy + PRH - 3 }; br = CreateSolidBrush(RGB(48, 62, 84)); FillRect(dc, &z, br); DeleteObject(br); pn_text(dc, f[1], hi, PW - 44, sy + 1, L"‹  ›", 1); }
     int gap, tf = 1; for (;; tf = 2) { SIZE z; int sum = 0; SelectObject(dc, f[tf]); for (i = 0; i < PGS; i++) { GetTextExtentPoint32W(dc, g_pg[i].n, (int)wcslen(g_pg[i].n), &z); sum += z.cx; } gap = (PW - 160 - sum) / (PGS - 1); if (gap > 34) gap = 34; if (gap >= 14 || tf == 2) break; } /* depends on the font */
     for (i = 0; i < PGS; i++) { SIZE z; pn_text(dc, f[tf], i == g_page ? ink : RGB(120, 128, 140), x0, sy + 1, g_pg[i].n, 0); GetTextExtentPoint32W(dc, g_pg[i].n, (int)wcslen(g_pg[i].n), &z); if (i == g_page) { RECT u = { x0, sy + PRH - 8, x0 + z.cx, sy + PRH - 5 }; br = CreateSolidBrush(hi); FillRect(dc, &u, br); DeleteObject(br); } x0 += z.cx + gap; }
     int rw[P_N], rn = pn_rows(rw), ri; for (ri = 0; ri < rn; ri++) {
-        i = rw[ri]; int y = 232 + ri * PRH, sub = i > P_ON && i < P_DLSS, dim = (sub && !fl) || (i == P_DLSS && !g_dlOk) || (i > P_MIRON && i <= P_MIR7 && g_mirSwOk && (g_mirMode == 2 || (!g_mirMode && !g_mirC.seen))) || (i > P_VON && i <= P_VBACK && !g_vmOn) || (i > P_HUD && i <= P_HZ && !g_hdS[H_MODE]) || (i == P_MONU && !g_monS[0]) || (i == P_MONS && !v2_active) || (i == P_SHARP && (g_lastEv < 2 || (g_shSt < 0 && !v2_active))) || (i == P_TEX && (g_lastEv < 2 || !g_texOk)) || (i >= P_BRI && i <= P_SAT && g_gdSt < 0);
+        i = rw[ri]; int y = 232 + ri * PRH, sub = i > P_ON && i < P_DLSS, dim = (sub && !fl) || (i == P_DLSS && !g_dlOk) || (i > P_MIRON && i <= P_MIR7 && g_mirSwOk && (g_mirMode == 2 || (!g_mirMode && !g_mirC.seen))) || (i > P_VON && i <= P_VBACK && !g_vmOn) || (i > P_HUD && i <= P_HZ && !g_hdS[H_MODE]) || (i == P_MOND && !g_monS[MO_BOTH]) || (i == P_MONU && !g_monS[MO_FILL]) || (i == P_MONS && !v2_active) || (i == P_SHARP && (g_lastEv < 2 || (g_shSt < 0 && !v2_active))) || (i == P_TEX && (g_lastEv < 2 || !g_texOk)) || (i >= P_BRI && i <= P_SAT && g_gdSt < 0);
         if (i == g_pnSel) { RECT z = { 24, y, PW - 24, y + PRH - 3 }; sy = y; br = CreateSolidBrush(RGB(48, 62, 84)); FillRect(dc, &z, br); DeleteObject(br); }
         if (i >= P_QW && i <= P_QDEP && v2_four()) { static const COLORREF q[6] = { RGB(60, 230, 110), RGB(60, 230, 110), RGB(60, 230, 110), RGB(255, 225, 40), RGB(70, 160, 255), RGB(255, 255, 255) }; int two = i <= P_QH && (i == P_QW ? v2s.fw : v2s.fh) != v2_size(i == P_QH); RECT z = { 28, y + 12, 37, y + PRH - 16 }; br = CreateSolidBrush(q[i - P_QW]); FillRect(dc, &z, br); DeleteObject(br); if (two) { z.top = (z.top + z.bottom) / 2; br = CreateSolidBrush(RGB(255, 140, 0)); FillRect(dc, &z, br); DeleteObject(br); } } /* colour of the lines in the picture */
         pn_text(dc, f[1], i == g_pnSel ? ink : dim ? RGB(95, 102, 113) : soft, 44, y + 1, i >= P_MIR0 && i <= P_MIR7 ? mir_name(i - P_MIR0) : n[i], 0);
@@ -1556,9 +1558,11 @@ static void pn_draw(void) { /* log thread: draw into a free buffer */
         case P_HUD + H_SIDE: if (!g_hdS[H_SIDE]) wcscpy(v, L"in the middle"); else swprintf(v, 80, L"%d° %ls", abs(g_hdS[H_SIDE]), g_hdS[H_SIDE] < 0 ? L"left" : L"right"); break;
         case P_HUD + H_UP: if (!g_hdS[H_UP]) wcscpy(v, L"in the middle"); else swprintf(v, 80, L"%d° %ls", abs(g_hdS[H_UP]), g_hdS[H_UP] < 0 ? L"down" : L"up"); break;
         case P_HZ: swprintf(v, 80, L"%d %%", g_hdS[H_SIZE]); break;
-        case P_MON: wcscpy(v, !g_monOk ? L"not available" : g_monS[0] ? L"fills the window" : L"whole picture"); break;
-        case P_MONU: if (!g_monS[1]) wcscpy(v, L"in the middle"); else swprintf(v, 80, L"%d %% %ls", abs(g_monS[1]), g_monS[1] < 0 ? L"lower" : L"higher"); break;
-        case P_MONS: wcscpy(v, !g_monOk ? L"not available" : g_monS[2] ? L"shown" : L"not shown"); break;
+        case P_MON: wcscpy(v, !g_monOk ? L"not available" : g_monS[MO_FILL] ? L"fills the window" : L"whole picture"); break;
+        case P_MONB: wcscpy(v, !g_monCan ? L"not available" : g_monS[MO_BOTH] ? L"on, wider" : L"off, left eye"); break;
+        case P_MOND: if (!g_monCan) wcscpy(v, L"not available"); else if (g_monS[MO_DIST] < 0) wcscpy(v, L"automatic"); else if (!g_monS[MO_DIST]) wcscpy(v, L"far away"); else swprintf(v, 80, L"%.1f m", g_monS[MO_DIST] / 100.f); break;
+        case P_MONU: if (!g_monS[MO_PART]) wcscpy(v, L"in the middle"); else swprintf(v, 80, L"%d %% %ls", abs(g_monS[MO_PART]), g_monS[MO_PART] < 0 ? L"lower" : L"higher"); break;
+        case P_MONS: wcscpy(v, !g_monCan ? L"not available" : g_monS[MO_SHARP] ? L"shown" : L"not shown"); break;
         case P_CENTER: wcscpy(v, g_hmdO ? L"Ctrl + right" : L"not available"); break;
         case P_SEATU: case P_SEATF: case P_SEATR: { int q = g_seat[i - P_SEATU]; static const wchar_t *const w[3][2] = { { L"higher", L"lower" }, { L"forward", L"back" }, { L"to the right", L"to the left" } }; if (!g_setpose) wcscpy(v, L"not available"); else if (!q) wcscpy(v, L"as in the game"); else swprintf(v, 80, L"%d cm %ls", abs(q), w[i - P_SEATU][q < 0]); break; }
         case P_QW: case P_QH: { int q = i == P_QW ? v2s.fw : v2s.fh; swprintf(v, 80, v2_active && q != v2_size(i == P_QH) ? L"%d %% …" : L"%d %%", q); break; }
@@ -1566,6 +1570,7 @@ static void pn_draw(void) { /* log thread: draw into a free buffer */
         case P_QEDGE: swprintf(v, 80, L"%d %%", v2s.edge); break;
         case P_QDZ: swprintf(v, 80, L"%.1f°", v2s.dz / 10.); break;
         case P_QDEP: wcscpy(v, v2s.conv ? L"on" : L"off"); break;
+        case P_QONE: wcscpy(v, v2s.one == 2 ? v2steam ? L"automatic: yes, SteamVR" : L"automatic: no" : v2s.one ? L"yes" : L"no"); break;
         case P_QOUT: wcscpy(v, g_mod[v2s.out == 11 ? 3 : v2s.out == 10 ? 2 : 1].n); break;
         case P_MENUW: swprintf(v, 80, L"%d %%", g_menuW); break;
         case P_TILT: wcscpy(v, g_tilt > 1 ? L"up/down and sideways" : g_tilt ? L"up/down" : L"off"); break;
@@ -1576,12 +1581,12 @@ static void pn_draw(void) { /* log thread: draw into a free buffer */
     }
     wchar_t foot[120]; swprintf(foot, 120, L"Ctrl + arrows: change      Ctrl + page up/down: page      Ctrl + %ls: close", g_keyN);
     if (!g_page && !pn_mode()) { static const wchar_t *const w[4] = { L"Foveated rendering", L"One picture per eye, less detail towards the edge. Works at once.", L"Quad views", L"Few pixels for the surroundings, very sharp where you look. Starts after a second." }; for (i = 0; i < 4; i++) pn_text(dc, f[i & 1 ? 2 : 1], i & 1 ? soft : ink, 44, 322 + (i >> 1) * 106 + (i & 1) * 42, w[i], 0); }
-    if (g_page == 6 && !g_bad[0]) { static const wchar_t *const w[8] = { L"CPU: all cores together, GPU: load of the graphics card. Orange: fps too low or load too high", L"Small display in the headset with frames per second and load, in any corner", L"Degrees from straight ahead", L"Degrees from straight ahead", L"100 % is about as high as the lines of this panel", L"For streams and videos: without black bars, something at the top and bottom is cut off", L"Which part of the picture is cut off when it fills the window", L"Off: the monitor only shows the coarse surroundings, saves a little work" }; pn_text(dc, f[2], hi, 40, PH - 90, w[g_pnSel < P_HUD || g_pnSel > P_MONS ? 0 : g_pnSel - P_HUD + 1], 0); }
+    if (g_page == 6 && !g_bad[0]) { static const wchar_t *const w[10] = { L"CPU: all cores together, GPU: load of the graphics card. Orange: fps too low or load too high", L"Small display in the headset with frames per second and load, in any corner", L"Degrees from straight ahead", L"Degrees from straight ahead", L"100 % is about as high as the lines of this panel", L"For streams and videos: without black bars, something at the top and bottom is cut off", L"The left eye, and at the right what only the right eye sees. Close things can show a seam", L"Automatic: near and far things both fit, needs DLSS or DLAA", L"Which part of the picture is cut off when it fills the window", L"Off: the monitor only shows the coarse surroundings, saves a little work" }; pn_text(dc, f[2], hi, 40, PH - 80, w[g_pnSel < P_HUD || g_pnSel > P_MONS ? 0 : g_pnSel - P_HUD + 1], 0); }
     if (g_page == 5) { static const wchar_t *const w[3] = { L"The nearest ones are drawn, the others appear when they get close enough.", L"Closer than 20 m everyone is drawn, so nobody next to you is invisible.", L"They all keep racing, also the ones that are not drawn." }; for (i = 0; i < 3; i++) pn_text(dc, f[2], soft, 44, 380 + i * 42, w[i], 0); }
-    int hs = g_pnSel; if (g_page == 0 && !g_bad[0] && (hs < 0 || hs <= P_TEST || (hs >= P_QW && hs <= P_QOUT))) {
+    int hs = g_pnSel; if (g_page == 0 && !g_bad[0] && (hs < 0 || hs <= P_TEST || (hs >= P_QW && hs <= P_QONE))) {
         static const wchar_t *const h1[7] = { L"Ctrl + left/right: off, foveated rendering or quad views", L"Ready-made zones: Quality is the least visible, Performance saves the most", L"Inside of the inner ring every pixel is calculated", L"Up to the outer ring half of the detail, less outside of it", L"How coarse the picture gets outside of the outer ring", L"Shows the rings all the time, not only on this page", L"Switches it off and on every 5 seconds and compares the time of the graphics card" },
-            *const h2[7] = { L"Green: now, orange: new size, a second later. Larger is sharper, but slower", L"Green: now, orange: new size, a second later. Larger is sharper, but slower", L"Lower: the dashboard stays sharp too. Keep the red dot inside of the yellow frame", L"Between the yellow lines the sharp part fades into the surroundings", L"Red: your gaze. The sharp part only moves when it leaves the blue circle", L"Look at the steering wheel: the white cross should be single there, not double", L"F costs least, J and K cost more and can look calmer" };
-        pn_text(dc, f[2], hi, 40, PH - 90, hs < 0 ? h1[0] : hs <= P_TEST ? h1[hs] : h2[hs - P_QW], 0); }
+            *const h2[8] = { L"Green: now, orange: new size, a second later. Larger is sharper, but slower", L"Green: now, orange: new size, a second later. Larger is sharper, but slower", L"Lower: the dashboard stays sharp too. Keep the red dot inside of the yellow frame", L"Between the yellow lines the sharp part fades into the surroundings", L"Red: your gaze. The sharp part only moves when it leaves the blue circle", L"Look at the steering wheel: the white cross should be single there, not double", L"F costs least, J and K cost more and can look calmer", L"Yes: if the picture bounces when you move your head. Costs a little speed" };
+        pn_text(dc, f[2], hi, 40, PH - (pn_mode() == 2 ? 80 : 90), hs < 0 ? h1[0] : hs <= P_TEST ? h1[hs] : h2[hs - P_QW], 0); }
     else if (g_bad[0]) { swprintf(t, 260, L"Not active in this version of the game: %hs", g_bad); pn_text(dc, f[2], RGB(255, 170, 70), 40, PH - 90, t, 0); }
     else if (g_vmB > 0 && g_vmU > g_vmB) { swprintf(t, 160, L"Video memory is full (%.1f of %.1f GB), that costs a lot of speed", g_vmU, g_vmB); pn_text(dc, f[2], RGB(255, 170, 70), 40, PH - 90, t, 0); }
     pn_text(dc, f[2], soft, 40, PH - 50, foot, 0);
@@ -1608,6 +1613,7 @@ static void pn_key(int k) { /* 0 up, 1 down, 2 left, 3 right, 5 previous page, 6
     case P_QEDGE: { int q = v2s.edge + 5 * d; if (q < 5 || q > 40) return; v2s.edge = q; break; }
     case P_QDZ: { int q = v2s.dz + 5 * d; if (q < 0 || q > 100) return; v2s.dz = q; break; }
     case P_QDEP: v2s.conv = !v2s.conv; break;
+    case P_QONE: { static const int s[3] = { 2, 0, 1 }; int i = v2s.one == 2 ? 0 : v2s.one + 1; i += d; if (i < 0 || i > 2) return; v2s.one = s[i]; break; }
     case P_QOUT: { int q = v2s.out == 11 ? 3 : v2s.out == 10 ? 2 : 1; q += d; if (q < 1 || q > 3) return; v2s.out = g_mod[q].p; InterlockedExchange(&v2outer, v2s.out); if (v2_active) InterlockedOr(&g_preNew, 3); break; }
     case P_SHARP: { int q = (g_sharp + 5) / 10 * 10 + 10 * d; if (q < 0 || q > 100 || (g_shSt < 0 && !v2_active)) return; g_sharp = q; break; }
     case P_TEX: { int q = g_tex + d; if (!g_texOk || q < 0 || q > 2) return; g_tex = q; break; }
@@ -1618,8 +1624,9 @@ static void pn_key(int k) { /* 0 up, 1 down, 2 left, 3 right, 5 previous page, 6
     case P_FOCUS: { int q = g_eyeFocus + 10 * d; if (g_efSt < 0 || q < 0 || q > 200) return; g_eyeFocus = q; break; }
     case P_CARV: case P_CARM: { int *q = &g_carMax[g_pnSel - P_CARV]; if (!g_carOk || *q + d < 1 || *q + d > CARALL) return; *q += d; break; }
     case P_HUD: case P_HUD + 1: case P_HUD + 2: case P_HZ: { int j = g_pnSel - P_HUD, q = g_hdS[j] + g_hdK[j].step * d; if (g_hd.st < 0 || q < g_hdK[j].lo || q > g_hdK[j].hi) return; g_hdS[j] = q; break; }
-    case P_MON: case P_MONS: if (!g_monOk) return; g_monS[g_pnSel - P_MON] ^= 1; break;
-    case P_MONU: { int q = g_monS[1] + 10 * d; if (!g_monOk || q < -100 || q > 100) return; g_monS[1] = q; break; }
+    case P_MON: case P_MONB: case P_MONS: if (!g_monOk || (g_pnSel != P_MON && !g_monCan)) return; g_monS[g_pnSel - P_MON] ^= 1; break;
+    case P_MOND: { static const int s[] = { -1, 50, 60, 70, 80, 100, 130, 160, 200, 300, 500, 1000, 2000, 0 }; int i, n = sizeof s / sizeof *s, q = g_monS[MO_DIST], at = n - 1; if (!g_monCan) return; if (q < 0) at = 0; else if (q) for (i = n - 2; i > 0; i--) if (s[i] >= q) at = i; at += d; if (at < 0 || at >= n) return; g_monS[MO_DIST] = s[at]; break; }
+    case P_MONU: { int q = g_monS[MO_PART] + 10 * d; if (!g_monOk || q < -100 || q > 100) return; g_monS[MO_PART] = q; break; }
     case P_VON: if (!g_vmOk || g_vm.st < 0) return; g_vmOn = !g_vmOn; break;
     case P_VW: case P_VW + 1: case P_VW + 2: case P_VW + 3: case P_VW + 4: case P_VW + 5: case P_VW + 6: { int j = g_pnSel - P_VW, q = g_vmS[j] + g_vmK[j].step * d; if (q < g_vmK[j].lo || q > g_vmK[j].hi) return; g_vmS[j] = q; break; }
     case P_MIRON: { int q = g_mirMode + d; if (!g_mirSwOk || q < 0 || q > 2) return; mir_mode(q); break; }
@@ -1664,7 +1671,7 @@ static void vmem_log(void) { /* every 10 s: how much video memory the game uses 
 }
 static void pn_work(void) {
     { static LONG was = -2, md = -1; static int n; if ((g_mirC.seen != was || g_mirMode != md) && n++ < 40) { was = g_mirC.seen; md = g_mirMode; logf_("mirrors: the graphics settings of the game allow %ld, switch %ld", was, md); InterlockedExchange(&g_pnDirty, 1); } }
-    if (g_vmOn && g_vmOk && !g_vm.st && g_queue && g_hasPl >= 0) vm_init(); vmem_log(); hud_work(); sh_result(); gd_check(); if (!v2_active && col_on() && !g_gdSt && g_queue) gd_init(); if (!v2_active && g_sharp > 0 && !g_shSt && g_queue && g_hasPl >= 0) sh_init(); if ((g_eyeLight || g_eyeFocus) && !g_efSt && g_queue && g_hasPl >= 0) ef_init(); /* log thread */
+    if (g_vmOn && g_vmOk && !g_vm.st && g_queue && g_hasPl >= 0) vm_init(); vmem_log(); hud_work(); mon_work(); flat_work(); sh_result(); gd_check(); if (!v2_active && col_on() && !g_gdSt && g_queue) gd_init(); if (!v2_active && g_sharp > 0 && !g_shSt && g_queue && g_hasPl >= 0) sh_init(); if ((g_eyeLight || g_eyeFocus) && !g_efSt && g_queue && g_hasPl >= 0) ef_init(); /* log thread */
     static LONG64 last; LONG64 t = now(); int i;
     if (g_pnState == 1 && !g_pn && g_pbShow < 0 && g_pnDirty == 1) { static int once; if (!once++) { InterlockedExchange(&g_pnDirty, 0); pn_draw(); } } /* fonts and memory are ready before the first use */
     if (g_pn && g_pnState == 1 && (t - last > g_freq || glass() != g_glassDrawn)) InterlockedExchange(&g_pnDirty, 1); /* measured values change on their own */
@@ -1673,9 +1680,9 @@ static void pn_work(void) {
         static const wchar_t *const k[26] = { L"FoveatedInner", L"FoveatedOuter", L"FoveatedFixedInner", L"FoveatedFixedOuter", L"FoveatedOuterRate", L"FoveatedRings", L"FoveatedTest", L"Foveated", L"Dlss", L"DlssPreset", L"TiltReset", L"Sharpness", L"TextureDetail", L"Brightness", L"Contrast", L"Saturation", L"PanelFollow", L"MenuWidth", L"EyeLight", L"EyeFocus", L"SeatUp", L"SeatForward", L"SeatRight", L"FoveatedEyeTracking", L"RearMirrors", NULL };
         int v[25] = { (int)g_fovA[0], (int)g_fovA[1], (int)g_fovA[2], (int)g_fovA[3], g_fovFar, g_rings, 0, g_fovCfg, g_dlss_mode, g_preset, g_tilt, g_sharp, g_tex, g_col[0], g_col[1], g_col[2], g_follow, g_menuW, g_eyeLight, g_eyeFocus, g_seat[0], g_seat[1], g_seat[2], g_fovEye, g_mirMode }; wchar_t b[20]; g_pnSave = 0; /* the measurement is never saved */
         for (i = 0; k[i]; i++) if (i != 6 && !((v2_active || v2later) && i >= 8 && i <= 9) && ini_get(k[i], -9) != v[i]) { swprintf(b, 20, L"%d", v[i]); WritePrivateProfileStringW(L"Fix", k[i], b, g_ini); }
-        { static const wchar_t *const qk[10] = { L"On", L"FocusWidth", L"FocusHeight", L"SoftEdge", L"DeadZoneTenths", L"DepthFocus", L"Dlss", L"ModelFocus", L"ModelOutside", L"ShiftUp" }; int qv[10] = { v2s.on, v2s.fw, v2s.fh, v2s.edge, v2s.dz, v2s.conv, v2s.dlss, v2s.in, v2s.out, v2s.up }, ch = 0;
-          for (i = 0; i < 10; i++) if ((int)GetPrivateProfileIntW(L"QuadViews", qk[i], v2q0[i], g_ini) != qv[i]) { swprintf(b, 20, L"%d", qv[i]); WritePrivateProfileStringW(L"QuadViews", qk[i], b, g_ini); ch = 1; }
-          if (ch) logf_("panel: quad views %d, sharp part %d x %d %%, %d deg higher, edge %d, dead zone %d, distance %d, DLSS %d, models %d %d", v2s.on, v2s.fw, v2s.fh, v2s.up, v2s.edge, v2s.dz, v2s.conv, v2s.dlss, v2s.in, v2s.out); }
+        { static const wchar_t *const qk[11] = { L"On", L"FocusWidth", L"FocusHeight", L"SoftEdge", L"DeadZoneTenths", L"DepthFocus", L"Dlss", L"ModelFocus", L"ModelOutside", L"ShiftUp", L"OneLayer" }; int qv[11] = { v2s.on, v2s.fw, v2s.fh, v2s.edge, v2s.dz, v2s.conv, v2s.dlss, v2s.in, v2s.out, v2s.up, v2s.one }, ch = 0;
+          for (i = 0; i < 11; i++) if ((int)GetPrivateProfileIntW(L"QuadViews", qk[i], v2q0[i], g_ini) != qv[i]) { swprintf(b, 20, L"%d", qv[i]); WritePrivateProfileStringW(L"QuadViews", qk[i], b, g_ini); ch = 1; }
+          if (ch) logf_("panel: quad views %d, sharp part %d x %d %%, %d deg higher, edge %d, dead zone %d, distance %d, DLSS %d, models %d %d, one picture %d", v2s.on, v2s.fw, v2s.fh, v2s.up, v2s.edge, v2s.dz, v2s.conv, v2s.dlss, v2s.in, v2s.out, v2s.one); }
         for (i = 0; i < MIR; i++) if (g_mirSave >> i & 1 && i < g_mirN) mir_write(i); g_mirSave = 0; vm_save(); hud_save(); mon_save(); for (i = 0; i < 2; i++) { static const wchar_t *const w[2] = { L"CarsInView", L"CarsInMirrors" }; int q = g_carMax[i] >= CARALL ? 0 : g_carMax[i]; if (ini_get(w[i], 0) != q) { wchar_t z[12]; swprintf(z, 12, L"%d", q); WritePrivateProfileStringW(L"Fix", w[i], z, g_ini); logf_("panel: %ls=%d", w[i], q); } }
         WIN32_FILE_ATTRIBUTE_DATA a; if (GetFileAttributesExW(g_ini, GetFileExInfoStandard, &a)) g_iniT = a.ftLastWriteTime;
         logf_("panel: zones %.0f/%.0f, fixed %.0f/%.0f deg, outside %dx%d, rings %d, foveated %d, DLSS %d, model %d, tilt %d, sharpness %d, textures %d, brightness %d, contrast %d, saturation %d, menu width %d, eye tracking %d, light %d, focus %d, seat %d %d %d", g_fovA[0], g_fovA[1], g_fovA[2], g_fovA[3], g_fovFar, g_fovFar, g_rings, g_fovOn, g_dlss_mode, g_preset, g_tilt, g_sharp, g_tex, g_col[0], g_col[1], g_col[2], g_menuW, g_fovEye, g_eyeLight, g_eyeFocus, g_seat[0], g_seat[1], g_seat[2]);
@@ -1796,7 +1803,7 @@ EXPORT XrResult xrCreateSession(XrHandle inst, const void *info, XrHandle *sess)
 }
 EXPORT XrResult xrDestroySession(XrHandle sess) {
     XF((XrHandle), xrDestroySession); if (!p_xrDestroySession) return -2;
-    if (v2_can) v2_free(1);
+    if (v2_can) v2_free(1); if (g_monCan) mon_end();
     if (sess == g_vm.sess) { g_vm.sess = 0; g_vm.scSt = 0; }
     if (sess == g_hd.sess) { g_hd.sess = 0; g_hd.st = 0; }
     if (sess == g_pnSess) { g_pnSess = 0; g_pnState = 0; g_pn = 0; }
@@ -1908,7 +1915,7 @@ static int h_eval(uint32_t feat, const void *f, const void **in, uint32_t n, voi
     }
     int ts = g_fov && !v2_active && e < 2 && g_lastEv >= 2;
     if (ts) { EnterCriticalSection(&g_fcs); if (e == 0) eye_learn(t_z, 0); t_z = NULL; ts_mark(cmd, (int)e * 2); LeaveCriticalSection(&g_fcs); }
-    if (v2_active) { v2_clean(e, cmd); v2_depth(e, cmd); }
+    if (v2_active) { v2_clean(e, cmd); v2_depth(e, cmd); } if (g_monCan) mon_depth(e, cmd, g_depRes, g_depSt);
     int r = o_eval(feat, f, loc, n, cmd);
 
     { static int bad_; if (r && g_uq && vr_active()) { if (++bad_ == 10) { g_uqBad = 1; logf_("DLSS ultra quality: refused (%d), back to quality", r); } } else bad_ = 0; }
@@ -1939,6 +1946,7 @@ static void v2_dead(void);
 #include "qv/v2.h"
 #include "car_code.h"
 #include "mon_code.h"
+#include "flat_code.h"
 static FARPROC(WINAPI *o_gpa)(HMODULE, LPCSTR);
 static FARPROC WINAPI h_gpa(HMODULE m, LPCSTR name) {
     FARPROC p = o_gpa(m, name);
@@ -2310,12 +2318,12 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) {
         { int fv = g_fov ? patch_fov() : 0; if (g_fov && fv != 1) bad("Foveated rendering"); g_fovOk = fv == 1;
           logf_("Foveated: %s", fv == 1 ? g_fovOn ? "switched on" : "switched off, Ctrl and the panel key open the settings while driving" : fv ? "NOT applied (code not found, different game version?)" : "off"); }
         if (g_fov) { g_carOk = patch_cars(); logf_("Cars: limit %s, set to %d and %d (%d = all)", g_carOk ? "available" : "NOT available (code not found, different game version?)", g_carMax[0], g_carMax[1], CARALL); } /* before the quad views: both use the same place in the game */
-        if (g_fov) { g_monOk = patch_monitor(); logf_("Monitor: %s, fill %d, part %d, sharp %d", g_monOk ? "available" : "NOT available (code not found, different game version?)", g_monS[0], g_monS[1], g_monS[2]); }
+        if (g_fov) { g_monOk = patch_monitor(); g_monCan = mon_hook(); logf_("Monitor: %s, own picture %s, fill %d, both eyes %d, distance %d, part %d, sharp %d", g_monOk ? "available" : "NOT available (code not found, different game version?)", g_monCan ? "available" : "NOT available", g_monS[0], g_monS[1], g_monS[2], g_monS[3], g_monS[4]); }
         if (v2_active) { if (g_fovOk && g_dlOk && ok && v2_init()) { v2_can = 1; logf_("Quad views: active, sharp part %d x %d %%", v2s.fw, v2s.fh); }
             else { v2_active = 0; v2_bad = 1; bad("Quad views"); logf_("Quad views: NOT possible, different game version?"); g_fovOn = GetPrivateProfileIntW(L"Fix", L"Foveated", 0, g_ini) != 0; g_dlss_mode = GetPrivateProfileIntW(L"Fix", L"Dlss", 0, g_ini); if (g_dlss_mode < 0 || g_dlss_mode >= DL_N) g_dlss_mode = 0; g_preset = GetPrivateProfileIntW(L"Fix", L"DlssPreset", 0, g_ini); if (g_preset < 0 || g_preset > 15) g_preset = 0; } }
         else { v2_can = g_fov && g_dlss && g_fovOk && g_dlOk && ok && v2_patch((uint8_t *)GetModuleHandleW(NULL), 0); if (!v2_can) v2_bad = 1; logf_("Quad views: off%s", v2_can ? "" : ", not possible here"); } /* nothing is changed in the game before they are switched on */
         if (g_fov) { g_vmOk = patch_vmirror(); logf_("Virtual mirror: %s, set to %d", g_vmOk ? "available" : "NOT available (code not found, different game version?)", g_vmOn); }
-        logf_("PMR VR Fix 1.6 | SrgbFix=%d DlssPerEye=%d DlssPreset=%d (GetProcAddress hook %s)", g_srgb, g_dlss, g_preset, ok ? "ok" : "off");
+        logf_("PMR VR Fix 1.7 | SrgbFix=%d DlssPerEye=%d DlssPreset=%d (GetProcAddress hook %s)", g_srgb, g_dlss, g_preset, ok ? "ok" : "off");
     }
     return TRUE;
 }

@@ -33,7 +33,7 @@ Press **Ctrl+Enter** while driving to open the settings panel. DLSS is not switc
 - Mouse position and squeezed menu on wide monitors
 
 **Optional**
-- Quad views by Sele81: very sharp where you look, few pixels around it
+- Quad views by Sele81: very sharp where you look, few pixels around it. Also for SteamVR, as one picture per eye
 - Foveated rendering with eye tracking
 - DLSS mode and model, sharpness, texture detail, picture controls
 - Light adaptation and depth of field that follow your eyes
@@ -41,7 +41,7 @@ Press **Ctrl+Enter** while driving to open the settings panel. DLSS is not switc
 - Mirrors: turn each one, saved per car, or switch them all on or off
 - Fewer opponents: draw only the nearest ones, separately for your view and the mirrors
 - Small display with frames per second and the load of CPU and GPU
-- Picture on the monitor without black bars, for streams and videos
+- Picture on the monitor without black bars, on request joined from both eyes and wider, for streams and videos
 - Seat position
 
 DLSS and everything based on it needs an NVIDIA RTX card.
@@ -63,6 +63,7 @@ The fix is installed as `openxr_loader.dll` and passes all calls on to the origi
 | `src/car_code.h` | limit for the number of opponents |
 | `src/hud_code.h` | FPS, CPU and GPU display |
 | `src/mon_code.h` | picture on the monitor |
+| `src/flat_code.h` | quad views as one picture per eye, for SteamVR |
 | `src/qv` | quad views by Sele81, adapted |
 | `package` | installer, settings file and manual |
 

@@ -46,11 +46,12 @@ static void v2_bind(void *o, void *ctx, uint32_t i, uint32_t f) { int m = v2_min
 static void v2_finish(void *o, void *ctx, uint32_t i) { int m = v2_mine(o, i); if (o != v2sh) V.bindF = m; ((V2Ffin)v2o[0xF0 / 8])(m ? v2sh : o, ctx, m ? i - 3 : i); }
 
 static void v2_release(void) { int i; for (i = 0; i < 2; i++) if (V.sc[i]) V2M(V.sc[i], 0x20, void (*)(void *))(V.sc[i]); V.acq = 0; }
-static void v2_retire(void *s); static void v2_sweep(int all); static void mon_free(void); static void mon_ensure(uint8_t *o); static void mon_compose(ID3D12Resource *f, ID3D12Resource *p); static void v2_monitor(void *obj, void *rd); static void mon_work(void); /* ../mon_code.h: the picture on the monitor */
+static void v2_retire(void *s); static void v2_sweep(int all); static void mon_free(void); static void mon_compose(ID3D12Resource **f, ID3D12Resource **p); /* ../mon_code.h: the picture on the monitor */
+static int flat_want(void); static void flat_free(void); static void flat_begin(uint8_t *o); static int flat_compose(ID3D12Resource **f, ID3D12Resource **p); static int flat_layer(const V2Proj *g, V2Proj *pr, V2PView *pv); static void flat_work(void); /* ../flat_code.h: one picture per eye */
 static void v2_free(int all) { /* the game may still be drawing into them: give them back a few frames later, all = at once */
     int i; V.four = 0; V.acq = 0;
     for (i = 0; i < 2; i++) if (V.sc[i]) { void *s = V.sc[i]; V.sc[i] = NULL; v2_retire(s); }
-    mon_free(); if (all) v2_sweep(1);
+    mon_free(); flat_free(); if (all) v2_sweep(1);
     V.w = V.h = 0; V.eye0 = NULL; V.eyeW[0] = V.eyeW[1] = NULL; V.sess = 0; memset(v2sh, 0, sizeof v2sh);
 }
 static uint64_t v2_dtor(void *o, void *fl) { if (o != v2sh) v2_free(1); return ((V2F1)v2o[0])(o, fl); }
@@ -169,8 +170,9 @@ static uint64_t v2_begin(void *obj, void *rd) {
     if (want) {
         { float g[3]; int pc[2] = { V.fw, V.fh }; uint32_t px[2] = { V.w, V.h }; v2_gaze(g); v2_depth_step(); v2_focus(in, V.view, g, pc, px); } V.mixed = V.alpha = 0; for (i = 0; i < 2; i++) { V.eyeW[i] = *(uint8_t **)(o + 0xF0 + 8 * i); memcpy(V.eyeFov[i], in[i].fov, 16); }
         memcpy(v2sh, o, V2_OBJ); *(void **)(v2sh + 0xF0) = V.sc[0]; *(void **)(v2sh + 0xF8) = V.sc[1]; *(void **)(v2sh + 0x100) = NULL;
-        *(void **)(v2sh + 0xC0) = V.view; *(void **)(v2sh + 0xC8) = V.view + 2; v2sh[0x40] = v2sh[0x41] = v2sh[0x42] = 0; mon_ensure(o);
+        *(void **)(v2sh + 0xC0) = V.view; *(void **)(v2sh + 0xC8) = V.view + 2; v2sh[0x40] = v2sh[0x41] = v2sh[0x42] = 0;
     }
+    if (want) { v2_runtime(); flat_begin(o); }
     if (want && (v2round || v2hidden)) v2_images();
     V.bindF = 0;
     if (V.four != want) { V.four = want; logf_("V2: the game now draws %d views", want ? 4 : 2); }
@@ -191,6 +193,7 @@ static const void *v2_layers(const void *info) {
     n = *(const uint32_t *)((const uint8_t *)info + 0x1C); const void *const *l = *(const void *const *const *)((const uint8_t *)info + 0x20); if (!l || n > 30) return info;
     for (k = 0; k < n; k++) {
         ls[j++] = l[k]; const V2Proj *g = l[k]; if (done || !g || g->type != 35 || g->n != 2) continue;
+        if (flat_layer(g, &pr, pv)) { ls[j - 1] = &pr; done = 1; continue; }
         memset(pv, 0, sizeof pv); memset(&pr, 0, sizeof pr); pr.type = 35; pr.flags = V.alpha; /* 2 = Deckkraft aus dem Bild */ pr.space = g->space; pr.n = 2; pr.v = pv;
         for (i = 0; i < 2; i++) { pv[i].type = 48; memcpy(pv[i].q, V.view[i].q, 28 + 16); pv[i].sc = V2M(V.sc[i], 0x28, XrHandle (*)(void *))(V.sc[i]); v2_inset(&pv[i], (int)V.w, (int)V.h); }
         ls[j++] = &pr; done = 1;
@@ -235,12 +238,12 @@ static void v2_plan(int pl, LONG64 t) { /* nach jeder Abgabe */
     else if (!V.tEnter || v2sNew) v2_enter(V.phase, t);
     else if ((V2_P > 1 || v2s.meas) && t - V.tEnter >= v2p[V.phase].sec * g_freq) /* sonst nur im Menue auswerten: kostet einige ms */ { v2_report(); v2_prof(0); if (V.phase + 1 < V2_P) v2_enter(V.phase + 1, t); else v2_enter(V.phase, t); }
 }
-static void v2_logwork(void) { mon_work(); LONG b = InterlockedExchange(&V.beep, 0); if (v2s.meas) v2_nvml(); if (InterlockedExchange(&v2frozBeep, 0) && v2s.snd) { int i; for (i = 0; i < 3; i++) { Beep(330, 220); Sleep(60); } } while (b-- > 0) { Beep(880, 110); Sleep(90); } }
+static void v2_logwork(void) { LONG b = InterlockedExchange(&V.beep, 0); if (v2s.meas) v2_nvml(); if (InterlockedExchange(&v2frozBeep, 0) && v2s.snd) { int i; for (i = 0; i < 3; i++) { Beep(330, 220); Sleep(60); } } while (b-- > 0) { Beep(880, 110); Sleep(90); } }
 
 /* ---------- Einbau ---------- */
 static int v2_viewhooks(uint8_t *base);
 static int v2_patch(uint8_t *base, int apply) { /* 1 = passt genau zu dieser Spielversion */
-    static void *const hk[32] = { [0] = (void *)v2_dtor, [4] = (void *)v2_begin, [8] = (void *)v2_monitor, [11] = (void *)v2_count, [12] = (void *)v2_scene, [13] = (void *)v2_type, [16] = (void *)v2_fov, [18] = (void *)v2_aspect,
+    static void *const hk[32] = { [0] = (void *)v2_dtor, [4] = (void *)v2_begin, [11] = (void *)v2_count, [12] = (void *)v2_scene, [13] = (void *)v2_type, [16] = (void *)v2_fov, [18] = (void *)v2_aspect,
         [22] = (void *)v2_eyeoff, [24] = (void *)v2_width, [25] = (void *)v2_height, [28] = (void *)v2_viewport, [29] = (void *)v2_bind, [30] = (void *)v2_finish };
     IMAGE_NT_HEADERS64 *nt = (void *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew); void **vt = (void **)(base + V2_VT); int i; DWORD old;
     if (nt->OptionalHeader.SizeOfImage < 0x2C00000) return 0;

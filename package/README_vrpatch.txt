@@ -1,4 +1,4 @@
-PMR VR FIX 1.6 by MJFox
+PMR VR FIX 1.7 by MJFox
 With quad views by Sele81 (https://github.com/Sele81/pmr-quad-views)
 Unofficial VR fixes for Project Motor Racing (PC, Steam)
 ========================================================
@@ -96,6 +96,8 @@ Page "Display"
   set its place and size.
 - Picture on the monitor: whole picture or fills the window, and which part of the
   picture is visible then
+- Monitor: joined from both eyes, on (wider) or off (left eye only)
+- Monitor: seam fits at a distance of: automatic, or a fixed distance
 - Monitor: sharp part of quad views, shown or not shown
 Page "General"
 - Centre the view now (Ctrl+right)
@@ -198,6 +200,12 @@ per frame (sharp part 35 x 43 %).
 - Switch it on with "Method" on the page "Foveated". No restart is needed: about one
   second later the picture is rebuilt, which causes a short stutter. The same
   happens when you change the size of the sharp part, so better do it in the pits.
+- Quad views hand two layers to the headset: the surroundings and the sharp part.
+  SteamVR does not keep the second one in its place when you move your head, the
+  picture bounces. With SteamVR the fix therefore puts both together into one picture
+  per eye first. That costs a little speed and video memory. "One picture for the
+  headset" on the page "Foveated" switches this on or off. If the picture bounces with
+  another headset software, try "yes".
 - When you enter the car, the picture is blurry for the first 2 to 3 seconds.
 - While the page is open, coloured lines in the picture show what the values mean:
   green = sharp part, orange = its new size, yellow = soft edge, blue = dead zone,
@@ -249,6 +257,10 @@ many headsets it is nearly a square, with black bars beside it.
 - "Fills the window" on the page "Display" removes the bars without distorting the
   picture. Instead something at the top and at the bottom is cut off. You can choose
   which part stays visible.
+- "Joined from both eyes" makes the picture wider: the left eye, and at the right what
+  only the right eye can see. So less is cut off at the top and at the bottom.
+  With "automatic" the fix uses the distance of every point, so that near and far
+  things fit together. That needs DLSS or DLAA, otherwise only far things fit.
 - With quad views the monitor would only show the coarse surroundings, slightly
   squeezed. The fix corrects the shape and puts the sharp part in. On a 5090 this
   cost roughly half a millisecond per frame. If you do not need it, switch "Monitor:
@@ -294,6 +306,10 @@ Use at your own risk. License: MIT, see LICENSE_vrpatch.txt. The quad views are
 Copyright (c) 2026 Sele81, MIT License, see LICENSE_quadviews.txt.
 
 CHANGES
+1.7  Quad views with SteamVR: the picture bounced or flickered. Now both layers are put
+     together into one picture per eye first (automatic with SteamVR)
+     New: the picture on the monitor can be joined from both eyes and gets wider, for
+     streams and videos (optional)
 1.6  New: virtual mirror, a wide mirror that floats in the car (optional)
      New: draw only the nearest opponents, in view and in the mirrors (optional)
      New: small display with fps and the load of CPU and GPU (optional)

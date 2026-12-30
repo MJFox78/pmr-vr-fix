@@ -1,6 +1,6 @@
 1 VERSIONINFO
-FILEVERSION 1,6,0,0
-PRODUCTVERSION 1,6,0,0
+FILEVERSION 1,7,0,0
+PRODUCTVERSION 1,7,0,0
 FILETYPE 0x2
 BEGIN
  BLOCK "StringFileInfo"
@@ -10,9 +10,9 @@ BEGIN
    VALUE "CompanyName", "MJFox"
    VALUE "LegalCopyright", "Copyright (c) 2026 MJFox, MIT License"
    VALUE "FileDescription", "PMR VR Fix (unofficial, forwards to openxr_loader_orig.dll)"
-   VALUE "FileVersion", "1.6"
+   VALUE "FileVersion", "1.7"
    VALUE "ProductName", "PMR VR Fix"
-   VALUE "ProductVersion", "1.6"
+   VALUE "ProductVersion", "1.7"
    VALUE "OriginalFilename", "pmr_vr_fix.dll"
   END
  END
