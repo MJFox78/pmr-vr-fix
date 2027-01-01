@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo PMR VR Fix 1.7 - uninstall
+echo PMR VR Fix 1.8 - uninstall
 echo.
 if not exist "ProjectMotorRacingGame.exe" if exist "..\ProjectMotorRacingGame.exe" cd ..
 if not exist "openxr_loader_orig.dll" goto nothing

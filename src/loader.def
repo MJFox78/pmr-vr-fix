@@ -43,7 +43,7 @@ EXPORTS
   xrGetViewConfigurationProperties = openxr_loader_orig.xrGetViewConfigurationProperties
   xrLocateSpace
   xrLocateSpaces = openxr_loader_orig.xrLocateSpaces
-  xrLocateViews = openxr_loader_orig.xrLocateViews
+  xrLocateViews
   xrPathToString = openxr_loader_orig.xrPathToString
   xrPollEvent
   xrReleaseSwapchainImage

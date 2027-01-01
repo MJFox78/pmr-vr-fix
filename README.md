@@ -20,6 +20,8 @@ Ready-made files, the same package in both places:
 2. Extract all files into the `x64` folder of the game.
 3. Run `install_vrpatch.bat`.
 
+An update works the same way and keeps your settings in `pmr_vr_fix.ini`.
+
 Press **Ctrl+Enter** while driving to open the settings panel. DLSS is not switched on by the installer, you do that in the panel. All settings are explained in [README_vrpatch.txt](package/README_vrpatch.txt).
 
 ## Features
@@ -40,8 +42,9 @@ Press **Ctrl+Enter** while driving to open the settings panel. DLSS is not switc
 - Virtual mirror: a wide mirror that floats in the car, wherever you want it
 - Mirrors: turn each one, saved per car, or switch them all on or off
 - Fewer opponents: draw only the nearest ones, separately for your view and the mirrors
+- Horizon lock: the world stays level when the car brakes, accelerates or jumps over kerbs, adjustable from 0 to 100 %
 - Small display with frames per second and the load of CPU and GPU
-- Picture on the monitor without black bars, on request joined from both eyes and wider, for streams and videos
+- Picture on the monitor for streams and videos: without black bars, calm when you move your head, or joined from both eyes and wider
 - Seat position
 
 DLSS and everything based on it needs an NVIDIA RTX card.
@@ -62,6 +65,7 @@ The fix is installed as `openxr_loader.dll` and passes all calls on to the origi
 | `src/vm_code.h` | virtual mirror |
 | `src/car_code.h` | limit for the number of opponents |
 | `src/hud_code.h` | FPS, CPU and GPU display |
+| `src/hz_code.h` | horizon lock |
 | `src/mon_code.h` | picture on the monitor |
 | `src/flat_code.h` | quad views as one picture per eye, for SteamVR |
 | `src/qv` | quad views by Sele81, adapted |

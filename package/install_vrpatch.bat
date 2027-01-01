@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo PMR VR Fix 1.7 - install
+echo PMR VR Fix 1.8 - install
 echo.
 rem Extracted into a subfolder of x64? Then put the files where they belong.
 if exist "ProjectMotorRacingGame.exe" goto here
@@ -10,7 +10,7 @@ if not exist "pmr_vr_fix.dll" goto nofix
 copy /y "pmr_vr_fix.dll" "..\pmr_vr_fix.dll" >nul
 copy /y "uninstall_vrpatch.bat" "..\uninstall_vrpatch.bat" >nul
 copy /y "install_vrpatch.bat" "..\install_vrpatch.bat" >nul
-if not exist "..\pmr_vr_fix.ini" copy "pmr_vr_fix.ini" "..\pmr_vr_fix.ini" >nul
+copy /y "pmr_vr_fix_default.ini" "..\pmr_vr_fix_default.ini" >nul
 cd ..
 :here
 if not exist "pmr_vr_fix.dll" goto nofix
@@ -43,6 +43,8 @@ if errorlevel 1 goto locked
 set CUR=0
 for %%F in ("openxr_loader.dll") do set CUR=%%~zF
 if not "%CUR%"=="%NEW%" goto locked
+if exist "pmr_vr_fix.ini" echo Your settings were kept.
+if not exist "pmr_vr_fix.ini" copy "pmr_vr_fix_default.ini" "pmr_vr_fix.ini" >nul
 echo Done. The fix is installed.
 echo Please use it offline only and run uninstall_vrpatch.bat before you race online.
 goto end

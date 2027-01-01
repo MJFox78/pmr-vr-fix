@@ -1,4 +1,4 @@
-PMR VR FIX 1.7 by MJFox
+PMR VR FIX 1.8 by MJFox
 With quad views by Sele81 (https://github.com/Sele81/pmr-quad-views)
 Unofficial VR fixes for Project Motor Racing (PC, Steam)
 ========================================================
@@ -49,8 +49,10 @@ WHAT IT FIXES
 - The mirrors of your car can be adjusted and switched on or off while driving
 - Optional: a virtual mirror, wide and wherever you want it
 - Optional: draw only the nearest opponents, in view and in the mirrors
+- Optional: horizon lock, the world stays level when the car brakes or jumps over kerbs
 - Optional: a small display with fps and the load of processor and graphics card
-- Optional: the picture on the monitor fills the window, for streams and videos
+- Optional: the picture on the monitor fills the window and stays calm when you move
+  your head, for streams and videos
 - Optional: light adaptation and depth of field that follow your eyes
 - Optional: sharpening, finer textures, brightness, contrast, saturation and
   foveated rendering with eye tracking (see below).
@@ -91,17 +93,20 @@ Page "Virtual mirror"
 Page "Cars"
 - How many opponents are drawn, separately for your view and for the mirrors: all,
   or the nearest 1 to 20. The panel shows how many are drawn at the moment.
-Page "Display"
+Page "FPS"
 - FPS, CPU and GPU display: off, follows the head or fixed in the car. Below you
   set its place and size.
+Page "Monitor"
 - Picture on the monitor: whole picture or fills the window, and which part of the
   picture is visible then
 - Monitor: joined from both eyes, on (wider) or off (left eye only)
 - Monitor: seam fits at a distance of: automatic, or a fixed distance
+- Monitor: calm picture: off, a little, medium or strong
 - Monitor: sharp part of quad views, shown or not shown
 Page "General"
 - Centre the view now (Ctrl+right)
 - Seat height, forward or back, left or right, in steps of 1 cm
+- Horizon lock: off, or 10 to 100 %
 - Panel follows the head
 - Menu width in the headset, in case the menu looks too wide or too narrow
 - Centring also resets tilt
@@ -133,8 +138,8 @@ The original openxr_loader.dll is kept as openxr_loader_orig.dll.
 
 UPDATE FROM AN OLDER VERSION
 Close the game, extract all files over the old ones and run install_vrpatch.bat
-again. If you changed pmr_vr_fix.ini, keep your own copy: new settings that are
-missing in it use their default values.
+again. Your settings in pmr_vr_fix.ini are kept, new ones use their default values.
+To start again with the defaults, delete pmr_vr_fix.ini and run install_vrpatch.bat.
 
 UNINSTALL
 Close the game and run uninstall_vrpatch.bat in the x64 folder.
@@ -220,6 +225,18 @@ per frame (sharp part 35 x 43 %).
 Do not install this fix together with the separate mod "PMR Quad Views": both
 replace the same file.
 
+HORIZON LOCK (optional, off by default)
+The game ties your view to the car: when it dives under braking, squats when you
+accelerate or jumps over a kerb, the whole world tilts. In a real car your head stays
+level by itself. With the horizon lock the world stays level and the car moves around
+you instead.
+- Press Ctrl+Enter while driving, page "General", line "Horizon lock". 100 % takes the
+  tilt out completely, lower values only a part of it.
+- It works up/down and sideways, so also on hills and in banked corners.
+- If the car rolls over, the lock fades out and your view tilts with the car.
+- Try which value feels best to you. If you feel unwell with it, lower it or switch
+  it off.
+
 VIRTUAL MIRROR (optional, off by default)
 The game has a virtual mirror for the monitor, but does not show it in VR. This one
 is made for the headset: it stays at its place in the car like a real mirror and
@@ -244,7 +261,7 @@ costs time. On the page "Cars" you can choose that only the nearest ones are dra
 
 FPS, CPU AND GPU DISPLAY (optional, off by default)
 A small line in the headset, for example "90 fps  CPU 34 %  GPU 68 %", renewed once
-per second. Switch it on on the page "Display" and move it into any corner.
+per second. Switch it on on the page "FPS" and move it into any corner.
 - The fps are green as long as the headset gets all of its frames, otherwise orange.
 - CPU is the average of all cores. A single busy core can already slow the game down,
   even at 30 %.
@@ -254,13 +271,18 @@ per second. Switch it on on the page "Display" and move it into any corner.
 PICTURE ON THE MONITOR
 While you drive in VR the game shows the picture of the left eye on the monitor. For
 many headsets it is nearly a square, with black bars beside it.
-- "Fills the window" on the page "Display" removes the bars without distorting the
+- "Fills the window" on the page "Monitor" removes the bars without distorting the
   picture. Instead something at the top and at the bottom is cut off. You can choose
   which part stays visible.
 - "Joined from both eyes" makes the picture wider: the left eye, and at the right what
   only the right eye can see. So less is cut off at the top and at the bottom.
   With "automatic" the fix uses the distance of every point, so that near and far
   things fit together. That needs DLSS or DLAA, otherwise only far things fit.
+- "Calm picture" evens out small movements of your head, so that viewers do not get
+  dizzy. The monitor shows a part of the picture of the left eye, a bit zoomed in,
+  and this part moves against your head. It always fills the window. "Joined from both
+  eyes" does nothing meanwhile. In the headset nothing changes. Stronger is calmer,
+  but also zoomed in a bit more.
 - With quad views the monitor would only show the coarse surroundings, slightly
   squeezed. The fix corrects the shape and puts the sharp part in. On a 5090 this
   cost roughly half a millisecond per frame. If you do not need it, switch "Monitor:
@@ -289,8 +311,10 @@ In the first 12 seconds of a race the previous tilt is kept, and tilts of more
 than 20 degrees are ignored.
 
 SETTINGS AND LOG
-pmr_vr_fix.ini  every fix can be switched off separately, e.g. SrgbFix=0 if the
-                colours were already right on your headset and now look washed out
+pmr_vr_fix.ini  your settings. Every fix can be switched off separately, e.g. SrgbFix=0
+                if the colours were already right on your headset and now look washed out
+pmr_vr_fix_default.ini  the defaults, copied by install_vrpatch.bat if you have no
+                pmr_vr_fix.ini yet
 pmr_vr_fix.log  shows which fixes are active, plus FPS and frame times
 
 HOW IT WORKS
@@ -306,6 +330,12 @@ Use at your own risk. License: MIT, see LICENSE_vrpatch.txt. The quad views are
 Copyright (c) 2026 Sele81, MIT License, see LICENSE_quadviews.txt.
 
 CHANGES
+1.8  New: horizon lock, the world stays level when the car brakes, accelerates or jumps
+     over kerbs, adjustable from 0 to 100 % (optional)
+     New: calm picture on the monitor, evens out small movements of your head, for
+     streams and videos (optional)
+     The page "Display" is now split into "FPS" and "Monitor"
+     An update keeps your settings, the installer no longer replaces pmr_vr_fix.ini
 1.7  Quad views with SteamVR: the picture bounced or flickered. Now both layers are put
      together into one picture per eye first (automatic with SteamVR)
      New: the picture on the monitor can be joined from both eyes and gets wider, for
